@@ -1,5 +1,6 @@
 package org.entur.ror.ashur.filter
 
+import org.entur.netex.tools.lib.app.FilterNetexApp
 import org.entur.netex.tools.lib.config.TimePeriod
 import org.entur.netex.tools.lib.extensions.toISO8601
 import org.entur.netex.tools.lib.output.DelegatingXMLElementWriter
@@ -10,8 +11,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import java.io.File
 import java.time.LocalDate
 
 class BaseFilteringProfileConfigTest {
@@ -59,8 +64,41 @@ class BaseFilteringProfileConfigTest {
 
         assertFalse(config.preserveComments)
         assertTrue(config.pruneReferences)
-        assertTrue(config.referencesToExcludeFromPruning.contains("QuayRef"))
+        assertEquals(
+            setOf(
+                "QuayRef",
+                "VehicleTypeRef",
+                "TrainElementRef",
+                "TractiveElementTypeRef",
+                "TrailingElementTypeRef",
+            ),
+            config.referencesToExcludeFromPruning
+        )
         assertTrue(config.useSelfClosingTagsWhereApplicable)
+    }
+
+    /** TrainComponent requires one of these references, and they point to the external PEN registry. */
+    @ParameterizedTest
+    @EnumSource(
+        value = FilterProfile::class,
+        names = ["StandardImportFilter", "IncludeBlocksAndRestrictedJourneysFilter"]
+    )
+    fun testExternalTrainElementReferencesSurviveFiltering(profile: FilterProfile, @TempDir tempDir: File) {
+        val input = File(tempDir, "input").also { it.mkdir() }
+        val output = File(tempDir, "output").also { it.mkdir() }
+        File(input, "_TRE_shared_data.xml").writeText(DATASET_WITH_EXTERNAL_TRAIN_ELEMENTS)
+        val config = FilterConfigResolver().resolve(FilterContext(profile = profile, codespace = "TRE"))
+
+        FilterNetexApp(filterConfig = config, input = input, target = output).run()
+
+        val filtered = output.listFiles()!!.single().readText()
+        listOf(
+            "PEN:TrainElement:1",
+            "PEN:TractiveElementType:2",
+            "PEN:TrailingElementType:3",
+        ).forEach { assertTrue(filtered.contains("\"$it\""), "Expected reference to $it to be kept in: $filtered") }
+        // Other dangling references are still pruned
+        assertFalse(filtered.contains("PEN:Train:4"), "Expected dangling TrainRef to be pruned in: $filtered")
     }
 
     @Test
@@ -252,5 +290,39 @@ class BaseFilteringProfileConfigTest {
         override fun selectEntities(
             context: org.entur.netex.tools.lib.selectors.entities.EntitySelectorContext
         ) = context.currentEntitySelection!!
+    }
+
+    private companion object {
+        val DATASET_WITH_EXTERNAL_TRAIN_ELEMENTS = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <PublicationDelivery xmlns="http://www.netex.org.uk/netex" version="2.0:NO-NeTEx-networktimetable:2.0">
+              <PublicationTimestamp>2026-01-01T00:00:00</PublicationTimestamp>
+              <ParticipantRef>TRE</ParticipantRef>
+              <dataObjects>
+                <CompositeFrame version="1" id="TRE:CompositeFrame:1">
+                  <frames>
+                    <ResourceFrame version="1" id="TRE:ResourceFrame:1">
+                      <vehicleTypes>
+                        <Train version="1" id="TRE:Train:1">
+                          <components>
+                            <TrainComponent order="1" version="1" id="TRE:TrainComponent:1">
+                              <TrainElementRef ref="PEN:TrainElement:1" versionRef="1"/>
+                            </TrainComponent>
+                            <TrainComponent order="2" version="1" id="TRE:TrainComponent:2">
+                              <TractiveElementTypeRef ref="PEN:TractiveElementType:2" versionRef="1"/>
+                            </TrainComponent>
+                            <TrainComponent order="3" version="1" id="TRE:TrainComponent:3">
+                              <TrainRef ref="PEN:Train:4" versionRef="1"/>
+                              <TrailingElementTypeRef ref="PEN:TrailingElementType:3" versionRef="1"/>
+                            </TrainComponent>
+                          </components>
+                        </Train>
+                      </vehicleTypes>
+                    </ResourceFrame>
+                  </frames>
+                </CompositeFrame>
+              </dataObjects>
+            </PublicationDelivery>
+        """.trimIndent()
     }
 }
