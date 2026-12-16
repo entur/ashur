@@ -77,10 +77,7 @@ class BaseFilteringProfileConfigTest {
         assertTrue(config.useSelfClosingTagsWhereApplicable)
     }
 
-    /**
-     * A TrainComponent must contain a reference to a train element or train element type. These live in
-     * the external PEN registry, so pruning them as dangling makes the filtered file schema-invalid.
-     */
+    /** TrainComponent requires one of these references, and they point to the external PEN registry. */
     @ParameterizedTest
     @EnumSource(
         value = FilterProfile::class,
@@ -100,7 +97,7 @@ class BaseFilteringProfileConfigTest {
             "PEN:TractiveElementType:2",
             "PEN:TrailingElementType:3",
         ).forEach { assertTrue(filtered.contains("\"$it\""), "Expected reference to $it to be kept in: $filtered") }
-        // Control: other references to entities outside the dataset are still pruned
+        // Other dangling references are still pruned
         assertFalse(filtered.contains("PEN:Train:4"), "Expected dangling TrainRef to be pruned in: $filtered")
     }
 
