@@ -124,7 +124,15 @@ abstract class BaseFilteringProfileConfig : FilterProfileConfiguration {
             .withPreserveComments(false)
             .withUseSelfClosingTagsWhereApplicable(true)
             .withPruneReferences(true)
-            .withReferencesToExcludeFromPruning(setOf("QuayRef", "VehicleTypeRef", "TrainElementRef"))
+            .withReferencesToExcludeFromPruning(
+                setOf(
+                    "QuayRef",
+                    "VehicleTypeRef",
+                    "TrainElementRef",
+                    "TractiveElementTypeRef",
+                    "TrailingElementTypeRef",
+                )
+            )
             .withUnreferencedEntitiesToPrune(
                 setOf(
                     "JourneyPattern",
