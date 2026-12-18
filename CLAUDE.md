@@ -6,6 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ashur is a NeTEx dataset filtering and normalization service for Entur. It listens to Google Pub/Sub for messages indicating new NeTEx datasets are available, processes them using the [netex-tools](https://github.com/entur/netex-tools) library, and uploads filtered results to Google Cloud Storage.
 
+## Filtering rules and README.md
+
+- `README.md` documents every filtering rule for data providers and consumers. A rule change must update it in the same change; `ReadmeFilteringRulesTest` checks that the names are there, not that the description is right.
+- The rules shared by the standard and blocks profiles are all in `BaseFilteringProfileConfig`; the profile classes only override its hooks.
+- Much of the behaviour is in netex-tools (pruning, `removePrivateData`, what counts as an entity or a reference). Read it at the tag pinned by `netex-tools.version` in `pom.xml`, not at the state of a local checkout.
+
 ## Running Locally
 
 Requires Google PubSub emulator running on port 8085:
@@ -13,7 +19,7 @@ Requires Google PubSub emulator running on port 8085:
 gcloud beta emulators pubsub start
 ```
 
-Run Main.kt with VM arguments pointing to local config files:
+Run `AshurApplication.kt` with VM arguments pointing to local config files:
 ```
 -Dspring.config.location=/path/to/application.properties -Dlogging.config=/path/to/logback.xml
 ```
@@ -75,7 +81,7 @@ the same `dependency update`, so the chart is refetched at deploy time regardles
 ### Filter Profiles
 
 Three profiles defined in `FilterProfile` enum:
-- **StandardImportFilter** - Filters by active dates (±2 days to +1 year), removes VehicleScheduleFrame, DeadRun, SiteFrame, prunes unreferenced entities
+- **StandardImportFilter** - Filters by active dates (-2 days to +3 years), removes private data, VehicleScheduleFrame, DeadRun, SiteFrame, prunes unreferenced entities
 - **AsIsImportFilter** - Passes through with minimal transformation
 - **IncludeBlocksAndRestrictedJourneysFilter** - Like the standard filter but keeps VehicleScheduleFrame/blocks and retains private data
 
