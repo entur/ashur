@@ -47,11 +47,12 @@ The publication window runs from **2 days before** the day of the filtering run 
 | `DatedServiceJourney` | Removed when its `ServiceJourney` is removed, or when its `OperatingDay` is outside the window. |
 | `DayTypeRef` in a kept `ServiceJourney` | Removed when that `DayType` has no date in the window. A journey can therefore keep fewer `DayTypeRef`s than it was delivered with. |
 | `DayTypeAssignment` | Removed when it does not contribute a date in the window to a kept journey. |
-| `OperatingPeriod`, `OperatingDay` | Removed when no kept journey uses them inside the window. A kept `OperatingPeriod` is written unchanged: its `FromDate` and `ToDate` are not cut to the window. |
+| `OperatingPeriod`, `OperatingDay` | Removed when no kept journey uses them inside the window. A kept `OperatingPeriod` is written unchanged: its bounds are not cut to the window. An `OperatingDay` that bounds a kept `OperatingPeriod` is kept even when it lies outside the window. |
 
 How the operating days of a `ServiceJourney` are computed:
 
-- For each `DayTypeRef` of the journey, the `DayTypeAssignment`s of that `DayType` are read. An assignment gives a single date (`Date`), a reference to an `OperatingDay` (its `CalendarDate`), or a reference to an `OperatingPeriod` (`FromDate` to `ToDate`).
+- For each `DayTypeRef` of the journey, the `DayTypeAssignment`s of that `DayType` are read. An assignment gives a single date (`Date`), a reference to an `OperatingDay` (its `CalendarDate`), or a reference to an `OperatingPeriod`.
+- Each bound of an `OperatingPeriod` is read either as a literal date (`FromDate` / `ToDate`) or as a reference to an `OperatingDay` (`FromOperatingDayRef` / `ToOperatingDayRef`), and the two bounds may use different forms. A period with an unresolved bound contributes no day.
 - A period is restricted to the `DaysOfWeek` of the `DayType`, when the `DayType` has any.
 - An assignment with `isAvailable` set to `false` removes its date, operating day or period from the days of that `DayType`. A period whose days in the window are all removed this way does not count.
 - A `DatedServiceJourney` adds its `OperatingDay` to the days of the `ServiceJourney` it refers to.

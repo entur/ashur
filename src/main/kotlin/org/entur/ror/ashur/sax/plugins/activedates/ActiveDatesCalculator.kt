@@ -236,7 +236,7 @@ class ActiveDatesCalculator(private val repository: ActiveDatesRepository) {
         excludedDates: Set<LocalDate> = emptySet(),
         isDeadRun: Boolean = false,
     ): Boolean {
-        val period = resolveOperatingPeriod(operatingPeriodId) ?: return false
+        val period = repository.resolveOperatingPeriod(operatingPeriodId) ?: return false
         val activePeriod = filterPeriodByDaysOfWeek(period, daysOfWeek)
 
         if (!isPeriodOverlapping(activePeriod, dayOffset, timePeriod)) return false
@@ -256,8 +256,8 @@ class ActiveDatesCalculator(private val repository: ActiveDatesRepository) {
 
         // Add referenced operating days
         repository.operatingPeriods[operatingPeriodId]?.let { opPeriodData ->
-            opPeriodData.fromDateId?.let { activeEntities.addOperatingDay(it) }
-            opPeriodData.toDateId?.let { activeEntities.addOperatingDay(it) }
+            opPeriodData.fromOperatingDayId?.let { activeEntities.addOperatingDay(it) }
+            opPeriodData.toOperatingDayId?.let { activeEntities.addOperatingDay(it) }
         }
         return true
     }
@@ -301,20 +301,6 @@ class ActiveDatesCalculator(private val repository: ActiveDatesRepository) {
             .filter { daysOfWeek.isEmpty() || it.dayOfWeek in daysOfWeek }
             .filter { isDateInPeriod(it, dayOffset, timePeriod) }
             .any { it !in excludedDates }
-    }
-    
-    private fun resolveOperatingPeriod(operatingPeriodId: String): Period? {
-        val opPeriodData = repository.operatingPeriods[operatingPeriodId] ?: return null
-        
-        return opPeriodData.period ?: run {
-            val fromDateId = opPeriodData.fromDateId ?: return null
-            val toDateId = opPeriodData.toDateId ?: return null
-            
-            val fromDate = repository.operatingDays[fromDateId] ?: return null
-            val toDate = repository.operatingDays[toDateId] ?: return null
-            
-            Period(fromDate, toDate)
-        }
     }
     
     private fun filterPeriodByDaysOfWeek(period: Period, daysOfWeek: Set<DayOfWeek>): Period {

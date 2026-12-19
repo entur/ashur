@@ -7,7 +7,7 @@ import org.entur.ror.ashur.sax.plugins.activedates.ActiveDatesRepository
 import org.entur.ror.ashur.sax.plugins.activedates.ActiveDatesDataCollector
 import org.xml.sax.Attributes
 
-class FromDateRefHandler(
+class FromOperatingDayRefHandler(
     val activeDatesRepository: ActiveDatesRepository,
 ): ActiveDatesDataCollector(
 ) {
@@ -18,9 +18,9 @@ class FromDateRefHandler(
     ) {
         if (currentEntity.type == NetexTypes.OPERATING_PERIOD) {
             val operatingPeriodId = currentEntity.id
-            val fromDateRef = attributes?.getValue("ref")
+            val fromOperatingDayRef = attributes?.getValue("ref")
             val opPeriodData = activeDatesRepository.getOperatingPeriodData(operatingPeriodId)
-            opPeriodData.fromDateId = fromDateRef.toString()
+            opPeriodData.fromOperatingDayId = fromOperatingDayRef.toString()
         }
     }
 }

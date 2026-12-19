@@ -62,7 +62,7 @@ class ActiveDatesRefSelector(val activeDatesRepository: ActiveDatesRepository, v
                     isDateInPeriod(operatingDay, serviceJourneyData.finalArrivalDayOffset, period)
                 }
                 val operatingPeriodsWithinPeriod = dayTypeData.operatingPeriods.filter { operatingPeriodRef ->
-                    val operatingPeriod = repository.operatingPeriods[operatingPeriodRef]?.period ?: return@filter false
+                    val operatingPeriod = repository.resolveOperatingPeriod(operatingPeriodRef) ?: return@filter false
                     isPeriodOverlapping(operatingPeriod, serviceJourneyData.finalArrivalDayOffset, period)
                 }
                 if (datesWithinPeriod.isEmpty() && operatingDaysWithinPeriod.isEmpty() && operatingPeriodsWithinPeriod.isEmpty()) {
