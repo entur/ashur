@@ -110,13 +110,22 @@ class BaseFilteringProfileConfigTest {
         val filtered = filterDatasetWithOperatingDayRefBoundedPeriods(tempDir)
 
         assertEntityKept(filtered, "ServiceJourney", id = "TST:ServiceJourney:future")
-        assertReferenceKept(filtered, "DayTypeRef", ref = "TST:DayType:future")
+        assertReferenceKeptFrom(
+            filtered, source = "ServiceJourney", sourceId = "TST:ServiceJourney:future",
+            elementName = "DayTypeRef", ref = "TST:DayType:future"
+        )
         assertEntityKept(filtered, "OperatingPeriod", id = "TST:OperatingPeriod:future")
 
         // The period keeps its two bounds, and the OperatingDays they point at are kept with it.
         // Without both halves the kept period is left either without bounds or dangling.
-        assertReferenceKept(filtered, "FromOperatingDayRef", ref = "TST:OperatingDay:futureFrom")
-        assertReferenceKept(filtered, "ToOperatingDayRef", ref = "TST:OperatingDay:futureTo")
+        assertReferenceKeptFrom(
+            filtered, source = "OperatingPeriod", sourceId = "TST:OperatingPeriod:future",
+            elementName = "FromOperatingDayRef", ref = "TST:OperatingDay:futureFrom"
+        )
+        assertReferenceKeptFrom(
+            filtered, source = "OperatingPeriod", sourceId = "TST:OperatingPeriod:future",
+            elementName = "ToOperatingDayRef", ref = "TST:OperatingDay:futureTo"
+        )
         assertEntityKept(filtered, "OperatingDay", id = "TST:OperatingDay:futureFrom")
         assertEntityKept(filtered, "OperatingDay", id = "TST:OperatingDay:futureTo")
     }
@@ -142,11 +151,24 @@ class BaseFilteringProfileConfigTest {
         )
     }
 
-    /** Asserts that a reference to the object is in the output, which the id alone does not show. */
-    private fun assertReferenceKept(filtered: String, elementName: String, ref: String) {
+    /**
+     * Asserts that the reference is kept on the object that is supposed to carry it. Searching the
+     * whole file would not do: the same ref often appears on several objects, so a match elsewhere
+     * would hide the reference being stripped off this one.
+     */
+    private fun assertReferenceKeptFrom(
+        filtered: String,
+        source: String,
+        sourceId: String,
+        elementName: String,
+        ref: String
+    ) {
+        val sourceElement = Regex("""<$source\s[^>]*id="$sourceId".*?</$source>""", RegexOption.DOT_MATCHES_ALL)
+            .find(filtered)
+        assertNotNull(sourceElement, "Expected <$source id=\"$sourceId\"> to be kept in: $filtered")
         assertTrue(
-            Regex("""<$elementName[^>]*ref="$ref"""").containsMatchIn(filtered),
-            "Expected <$elementName ref=\"$ref\"/> to be kept in: $filtered"
+            Regex("""<$elementName[^>]*ref="$ref"""").containsMatchIn(sourceElement!!.value),
+            "Expected <$elementName ref=\"$ref\"/> inside <$source id=\"$sourceId\"> in: $filtered"
         )
     }
 
