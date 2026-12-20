@@ -44,6 +44,7 @@ class ActiveDatesPlugin (
             NetexTypes.DAY_TYPE_REF to DayTypeRefHandler(activeDatesRepository),
             NetexTypes.FROM_DATE to FromDateHandler(activeDatesRepository),
             NetexTypes.TO_DATE to ToDateHandler(activeDatesRepository),
+            // Literals: NetexTypes.FROM_DATE_REF / TO_DATE_REF hold names that do not exist in NeTEx
             "FromOperatingDayRef" to FromOperatingDayRefHandler(activeDatesRepository),
             "ToOperatingDayRef" to ToOperatingDayRefHandler(activeDatesRepository),
             NetexTypes.DATE to DateHandler(activeDatesRepository),
