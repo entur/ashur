@@ -621,6 +621,48 @@ class ActiveDatesCalculatorTest {
                 "A DayTypeAssignment whose only day is outside the window must not be kept")
         }
 
+        /**
+         * The same OperatingDay can bound a period and be a running date of another journey.
+         * Bounding a period must not demote it: it is still active on its own merit.
+         */
+        @Test
+        fun `OperatingDay bounding a period is still active when a journey also runs on it`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.serviceJourneys["sj2"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt2")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            // dt2 runs on the very OperatingDay that bounds the start of op1
+            repository.dayTypes["dt2"] = DayTypeData(
+                operatingDays = mutableListOf("opd_from")
+            )
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                fromOperatingDayId = "opd_from",
+                toOperatingDayId = "opd_to"
+            )
+            repository.operatingDays["opd_from"] = today.plusDays(5)
+            repository.operatingDays["opd_to"] = today.plusDays(40)
+
+            val dayTypeAssignment = TestDataFactory.defaultEntity("dta_sj2", "DayTypeAssignment")
+            val entityModel = TestDataFactory.defaultEntityModel()
+            entityModel.addEntity(dayTypeAssignment)
+            entityModel.addRef(Ref("OperatingDayRef", dayTypeAssignment, "opd_from"))
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["ServiceJourney"]?.contains("sj2") == true,
+                "The journey running on that day must be kept")
+            assertTrue(activeEntities["DayTypeAssignment"]?.contains("dta_sj2") == true,
+                "Bounding a period must not stop the day from counting as a running date")
+        }
+
         @Test
         fun `OperatingPeriod with literal FromDate and ToOperatingDayRef should be resolved`() {
             val repository = ActiveDatesRepository()

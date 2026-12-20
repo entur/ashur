@@ -7,10 +7,11 @@ class ActiveEntitiesCollector {
     private val entities = mutableMapOf<String, MutableSet<String>>()
 
     /**
-     * OperatingDays kept because they bound a kept OperatingPeriod, held apart from the
-     * OperatingDays in [entities] because nothing runs on them: they may lie outside the window,
-     * and they say nothing about whether another object is active. They are merged back in by
-     * [toMap], since they still have to be written out for the period's bounds to resolve.
+     * OperatingDays kept because they bound a kept OperatingPeriod. Held apart from the
+     * OperatingDays in [entities] because bounding a period says nothing about whether anything
+     * runs on that day, and the day may lie outside the window. A day that is also a running date
+     * is in both sets. They are merged back in by [toMap], since they still have to be written out
+     * for the period's bounds to resolve.
      */
     private val operatingPeriodBounds = mutableSetOf<String>()
 
@@ -36,7 +37,7 @@ class ActiveEntitiesCollector {
 
     fun serviceJourneys(): Set<String> = entities[NetexTypes.SERVICE_JOURNEY] ?: mutableSetOf()
 
-    /** The OperatingDays something runs on in the window. Period bounds are deliberately not here. */
+    /** The OperatingDays something runs on in the window. Bounding a period is not on its own a reason to be here. */
     fun operatingDays(): Set<String> = entities[NetexTypes.OPERATING_DAY] ?: mutableSetOf()
     fun deadRuns(): Set<String> = entities[NetexTypes.DEAD_RUN] ?: mutableSetOf()
 
