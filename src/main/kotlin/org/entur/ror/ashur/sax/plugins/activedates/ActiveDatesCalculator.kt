@@ -254,10 +254,11 @@ class ActiveDatesCalculator(private val repository: ActiveDatesRepository) {
         }
         activeEntities.addOperatingPeriod(operatingPeriodId)
 
-        // Add referenced operating days
+        // Keep the OperatingDays the bounds point at. They are kept as bounds of this period, not
+        // as days the journey runs on, so they are not added to the active OperatingDays.
         repository.operatingPeriods[operatingPeriodId]?.let { opPeriodData ->
-            opPeriodData.fromOperatingDayId?.let { activeEntities.addOperatingDay(it) }
-            opPeriodData.toOperatingDayId?.let { activeEntities.addOperatingDay(it) }
+            opPeriodData.fromOperatingDayId?.let { activeEntities.addOperatingPeriodBound(it) }
+            opPeriodData.toOperatingDayId?.let { activeEntities.addOperatingPeriodBound(it) }
         }
         return true
     }
