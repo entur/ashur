@@ -101,6 +101,98 @@ class BaseFilteringProfileConfigTest {
         assertFalse(filtered.contains("PEN:Train:4"), "Expected dangling TrainRef to be pruned in: $filtered")
     }
 
+    /**
+     * An OperatingPeriod may give its bounds as references to OperatingDays instead of literal
+     * FromDate / ToDate elements. Its journeys must be selected the same way.
+     */
+    @Test
+    fun testJourneyOfOperatingPeriodBoundedByOperatingDayRefsSurvivesFiltering(@TempDir tempDir: File) {
+        val filtered = filterDatasetWithOperatingDayRefBoundedPeriods(tempDir)
+
+        assertEntityKept(filtered, "ServiceJourney", id = "TST:ServiceJourney:future")
+        assertReferenceKeptFrom(
+            filtered, source = "ServiceJourney", sourceId = "TST:ServiceJourney:future",
+            elementName = "DayTypeRef", ref = "TST:DayType:future"
+        )
+        assertEntityKept(filtered, "OperatingPeriod", id = "TST:OperatingPeriod:future")
+
+        // The period keeps its two bounds, and the OperatingDays they point at are kept with it.
+        // Without both halves the kept period is left either without bounds or dangling.
+        assertReferenceKeptFrom(
+            filtered, source = "OperatingPeriod", sourceId = "TST:OperatingPeriod:future",
+            elementName = "FromOperatingDayRef", ref = "TST:OperatingDay:futureFrom"
+        )
+        assertReferenceKeptFrom(
+            filtered, source = "OperatingPeriod", sourceId = "TST:OperatingPeriod:future",
+            elementName = "ToOperatingDayRef", ref = "TST:OperatingDay:futureTo"
+        )
+        assertEntityKept(filtered, "OperatingDay", id = "TST:OperatingDay:futureFrom")
+        assertEntityKept(filtered, "OperatingDay", id = "TST:OperatingDay:futureTo")
+    }
+
+    @Test
+    fun testJourneyOfOperatingPeriodBoundedByOperatingDayRefsOutsideTheWindowIsRemoved(@TempDir tempDir: File) {
+        val filtered = filterDatasetWithOperatingDayRefBoundedPeriods(tempDir)
+
+        assertRemoved(filtered, "TST:ServiceJourney:past")
+        assertRemoved(filtered, "TST:OperatingPeriod:past")
+        assertRemoved(filtered, "TST:OperatingDay:pastFrom")
+        assertRemoved(filtered, "TST:OperatingDay:pastTo")
+    }
+
+    /**
+     * Asserts that the object itself is in the output. The whitespace after the element name keeps
+     * `OperatingDay` from matching an `OperatingDayRef`, which starts with the same letters.
+     */
+    private fun assertEntityKept(filtered: String, elementName: String, id: String) {
+        assertTrue(
+            Regex("""<$elementName\s[^>]*id="$id"""").containsMatchIn(filtered),
+            "Expected <$elementName id=\"$id\"> to be kept in: $filtered"
+        )
+    }
+
+    /**
+     * Asserts that the reference is kept on the object that is supposed to carry it. Searching the
+     * whole file would not do: the same ref often appears on several objects, so a match elsewhere
+     * would hide the reference being stripped off this one.
+     */
+    private fun assertReferenceKeptFrom(
+        filtered: String,
+        source: String,
+        sourceId: String,
+        elementName: String,
+        ref: String
+    ) {
+        val sourceElement = Regex("""<$source\s[^>]*id="$sourceId".*?</$source>""", RegexOption.DOT_MATCHES_ALL)
+            .find(filtered)
+        assertNotNull(sourceElement, "Expected <$source id=\"$sourceId\"> to be kept in: $filtered")
+        assertTrue(
+            Regex("""<$elementName[^>]*ref="$ref"""").containsMatchIn(sourceElement!!.value),
+            "Expected <$elementName ref=\"$ref\"/> inside <$source id=\"$sourceId\"> in: $filtered"
+        )
+    }
+
+    /** Asserts that the id appears nowhere: neither as an object of its own nor in a reference. */
+    private fun assertRemoved(filtered: String, id: String) {
+        assertFalse(
+            filtered.contains("\"$id\""),
+            "Expected $id to be removed from: $filtered"
+        )
+    }
+
+    private fun filterDatasetWithOperatingDayRefBoundedPeriods(tempDir: File): String {
+        val input = File(tempDir, "input").also { it.mkdir() }
+        val output = File(tempDir, "output").also { it.mkdir() }
+        File(input, "_TST_shared_data.xml").writeText(datasetWithOperatingDayRefBoundedPeriods())
+        val config = FilterConfigResolver().resolve(
+            FilterContext(profile = FilterProfile.StandardImportFilter, codespace = "TST")
+        )
+
+        FilterNetexApp(filterConfig = config, input = input, target = output).run()
+
+        return output.listFiles()!!.single().readText()
+    }
+
     @Test
     fun testSharedUnreferencedEntitiesToPrune() {
         val config = standardConfig()
@@ -290,6 +382,81 @@ class BaseFilteringProfileConfigTest {
         override fun selectEntities(
             context: org.entur.netex.tools.lib.selectors.entities.EntitySelectorContext
         ) = context.currentEntitySelection!!
+    }
+
+    /**
+     * Two OperatingPeriods bounded by OperatingDayRefs: one inside the standard window, one well
+     * before it. Dates are relative to today so the dataset stays inside the window as time passes.
+     */
+    private fun datasetWithOperatingDayRefBoundedPeriods(): String {
+        val today = LocalDate.now()
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <PublicationDelivery xmlns="http://www.netex.org.uk/netex" version="2.0:NO-NeTEx-networktimetable:2.0">
+              <PublicationTimestamp>2026-01-01T00:00:00</PublicationTimestamp>
+              <ParticipantRef>TST</ParticipantRef>
+              <dataObjects>
+                <CompositeFrame version="1" id="TST:CompositeFrame:1">
+                  <frames>
+                    <ServiceCalendarFrame version="1" id="TST:ServiceCalendarFrame:1">
+                      <operatingDays>
+                        <OperatingDay version="1" id="TST:OperatingDay:futureFrom">
+                          <CalendarDate>${today.plusDays(10)}</CalendarDate>
+                        </OperatingDay>
+                        <OperatingDay version="1" id="TST:OperatingDay:futureTo">
+                          <CalendarDate>${today.plusDays(40)}</CalendarDate>
+                        </OperatingDay>
+                        <OperatingDay version="1" id="TST:OperatingDay:pastFrom">
+                          <CalendarDate>${today.minusDays(60)}</CalendarDate>
+                        </OperatingDay>
+                        <OperatingDay version="1" id="TST:OperatingDay:pastTo">
+                          <CalendarDate>${today.minusDays(30)}</CalendarDate>
+                        </OperatingDay>
+                      </operatingDays>
+                      <operatingPeriods>
+                        <OperatingPeriod version="1" id="TST:OperatingPeriod:future">
+                          <FromOperatingDayRef ref="TST:OperatingDay:futureFrom" version="1"/>
+                          <ToOperatingDayRef ref="TST:OperatingDay:futureTo" version="1"/>
+                        </OperatingPeriod>
+                        <OperatingPeriod version="1" id="TST:OperatingPeriod:past">
+                          <FromOperatingDayRef ref="TST:OperatingDay:pastFrom" version="1"/>
+                          <ToOperatingDayRef ref="TST:OperatingDay:pastTo" version="1"/>
+                        </OperatingPeriod>
+                      </operatingPeriods>
+                      <dayTypes>
+                        <DayType version="1" id="TST:DayType:future"/>
+                        <DayType version="1" id="TST:DayType:past"/>
+                      </dayTypes>
+                      <dayTypeAssignments>
+                        <DayTypeAssignment version="1" order="1" id="TST:DayTypeAssignment:future">
+                          <OperatingPeriodRef ref="TST:OperatingPeriod:future" version="1"/>
+                          <DayTypeRef ref="TST:DayType:future" version="1"/>
+                        </DayTypeAssignment>
+                        <DayTypeAssignment version="1" order="1" id="TST:DayTypeAssignment:past">
+                          <OperatingPeriodRef ref="TST:OperatingPeriod:past" version="1"/>
+                          <DayTypeRef ref="TST:DayType:past" version="1"/>
+                        </DayTypeAssignment>
+                      </dayTypeAssignments>
+                    </ServiceCalendarFrame>
+                    <TimetableFrame version="1" id="TST:TimetableFrame:1">
+                      <vehicleJourneys>
+                        <ServiceJourney version="1" id="TST:ServiceJourney:future">
+                          <dayTypes>
+                            <DayTypeRef ref="TST:DayType:future" version="1"/>
+                          </dayTypes>
+                        </ServiceJourney>
+                        <ServiceJourney version="1" id="TST:ServiceJourney:past">
+                          <dayTypes>
+                            <DayTypeRef ref="TST:DayType:past" version="1"/>
+                          </dayTypes>
+                        </ServiceJourney>
+                      </vehicleJourneys>
+                    </TimetableFrame>
+                  </frames>
+                </CompositeFrame>
+              </dataObjects>
+            </PublicationDelivery>
+        """.trimIndent()
     }
 
     private companion object {

@@ -1,5 +1,6 @@
 package org.entur.ror.ashur.sax.plugins.activedates
 
+import org.entur.netex.tools.lib.model.Ref
 import org.entur.ror.ashur.data.TestDataFactory
 import org.entur.ror.ashur.filter.BaseFilteringProfileConfig
 import org.entur.ror.ashur.sax.plugins.activedates.data.DayTypeData
@@ -530,7 +531,7 @@ class ActiveDatesCalculatorTest {
         }
 
         @Test
-        fun `OperatingPeriod with FromDateRef and ToDateRef should be resolved`() {
+        fun `OperatingPeriod with FromOperatingDayRef and ToOperatingDayRef should be resolved`() {
             val repository = ActiveDatesRepository()
             repository.serviceJourneys["sj1"] = VehicleJourneyData(
                 dayTypes = mutableListOf("dt1")
@@ -540,8 +541,8 @@ class ActiveDatesCalculatorTest {
             )
             // OperatingPeriod references OperatingDays for from/to dates
             repository.operatingPeriods["op1"] = OperatingPeriodData(
-                fromDateId = "opd_from",
-                toDateId = "opd_to"
+                fromOperatingDayId = "opd_from",
+                toOperatingDayId = "opd_to"
             )
             repository.operatingDays["opd_from"] = today
             repository.operatingDays["opd_to"] = today.plusDays(10)
@@ -553,6 +554,162 @@ class ActiveDatesCalculatorTest {
 
             assertTrue(activeEntities["ServiceJourney"]?.contains("sj1") == true,
                 "ServiceJourney with OperatingPeriod using date references should work")
+        }
+
+        @Test
+        fun `OperatingPeriod bounded by OperatingDayRefs should keep the OperatingDays it refers to`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                fromOperatingDayId = "opd_from",
+                toOperatingDayId = "opd_to"
+            )
+            repository.operatingDays["opd_from"] = today
+            repository.operatingDays["opd_to"] = today.plusDays(10)
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+            val entityModel = TestDataFactory.defaultEntityModel()
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["OperatingPeriod"]?.contains("op1") == true,
+                "The OperatingPeriod of a kept journey must be kept")
+            assertTrue(activeEntities["OperatingDay"]?.containsAll(setOf("opd_from", "opd_to")) == true,
+                "Both bounding OperatingDays must be kept, or the kept period is left with dangling references")
+        }
+
+        /**
+         * A bounding OperatingDay is kept because it bounds the period, not because anything runs
+         * on it, so it must not make a DayTypeAssignment that refers to it look active.
+         */
+        @Test
+        fun `OperatingDay kept only as a period bound should not keep a DayTypeAssignment referring to it`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                fromOperatingDayId = "opd_from",
+                toOperatingDayId = "opd_to"
+            )
+            // The period starts before the window and ends inside it, so it is kept and so is the
+            // OperatingDay bounding its start, even though that day is outside the window
+            repository.operatingDays["opd_from"] = today.minusDays(60)
+            repository.operatingDays["opd_to"] = today.plusDays(10)
+
+            // An unrelated DayTypeAssignment assigns that same out-of-window day to another DayType
+            val dayTypeAssignment = TestDataFactory.defaultEntity("dta_past", "DayTypeAssignment")
+            val entityModel = TestDataFactory.defaultEntityModel()
+            entityModel.addEntity(dayTypeAssignment)
+            entityModel.addRef(Ref("OperatingDayRef", dayTypeAssignment, "opd_from"))
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["OperatingDay"]?.contains("opd_from") == true,
+                "The bounding OperatingDay must still be kept")
+            assertFalse(activeEntities["DayTypeAssignment"]?.contains("dta_past") == true,
+                "A DayTypeAssignment whose only day is outside the window must not be kept")
+        }
+
+        /**
+         * The same OperatingDay can bound a period and be a running date of another journey.
+         * Bounding a period must not demote it: it is still active on its own merit.
+         */
+        @Test
+        fun `OperatingDay bounding a period is still active when a journey also runs on it`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.serviceJourneys["sj2"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt2")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            // dt2 runs on the very OperatingDay that bounds the start of op1
+            repository.dayTypes["dt2"] = DayTypeData(
+                operatingDays = mutableListOf("opd_from")
+            )
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                fromOperatingDayId = "opd_from",
+                toOperatingDayId = "opd_to"
+            )
+            repository.operatingDays["opd_from"] = today.plusDays(5)
+            repository.operatingDays["opd_to"] = today.plusDays(40)
+
+            val dayTypeAssignment = TestDataFactory.defaultEntity("dta_sj2", "DayTypeAssignment")
+            val entityModel = TestDataFactory.defaultEntityModel()
+            entityModel.addEntity(dayTypeAssignment)
+            entityModel.addRef(Ref("OperatingDayRef", dayTypeAssignment, "opd_from"))
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["ServiceJourney"]?.contains("sj2") == true,
+                "The journey running on that day must be kept")
+            assertTrue(activeEntities["DayTypeAssignment"]?.contains("dta_sj2") == true,
+                "Bounding a period must not stop the day from counting as a running date")
+        }
+
+        @Test
+        fun `OperatingPeriod with literal FromDate and ToOperatingDayRef should be resolved`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            // The schema lets the two bounds take different forms
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                period = Period(fromDate = today, toDate = null),
+                toOperatingDayId = "opd_to"
+            )
+            repository.operatingDays["opd_to"] = today.plusDays(10)
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+            val entityModel = TestDataFactory.defaultEntityModel()
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["ServiceJourney"]?.contains("sj1") == true,
+                "ServiceJourney with an OperatingPeriod mixing a literal date and a reference should be kept")
+        }
+
+        @Test
+        fun `OperatingPeriod with FromOperatingDayRef and literal ToDate should be resolved`() {
+            val repository = ActiveDatesRepository()
+            repository.serviceJourneys["sj1"] = VehicleJourneyData(
+                dayTypes = mutableListOf("dt1")
+            )
+            repository.dayTypes["dt1"] = DayTypeData(
+                operatingPeriods = mutableListOf("op1")
+            )
+            repository.operatingPeriods["op1"] = OperatingPeriodData(
+                period = Period(fromDate = null, toDate = today.plusDays(10)),
+                fromOperatingDayId = "opd_from"
+            )
+            repository.operatingDays["opd_from"] = today
+
+            val calculator = ActiveDatesCalculator(repository = repository)
+            val entityModel = TestDataFactory.defaultEntityModel()
+
+            val activeEntities = calculator.activeDateEntitiesInPeriod(standardTimePeriod, entityModel)
+
+            assertTrue(activeEntities["ServiceJourney"]?.contains("sj1") == true,
+                "ServiceJourney with an OperatingPeriod mixing a reference and a literal date should be kept")
         }
     }
 

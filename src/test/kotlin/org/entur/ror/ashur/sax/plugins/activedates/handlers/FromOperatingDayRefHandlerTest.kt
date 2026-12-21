@@ -8,13 +8,13 @@ import org.entur.ror.ashur.sax.plugins.activedates.ActiveDatesRepository
 import org.junit.jupiter.api.Assertions.*
 import kotlin.test.Test
 
-class ToDateRefHandlerTest {
+class FromOperatingDayRefHandlerTest {
     val repo = ActiveDatesRepository()
     val context = ActiveDatesParsingContext()
-    val handler = ToDateRefHandler(repo)
+    val handler = FromOperatingDayRefHandler(repo)
 
     val operatingPeriodId = "TST:OperatingPeriod:1"
-    val toDateId = "TST:ToDate:1"
+    val fromOperatingDayId = "TST:OperatingDay:1"
 
     val entity = TestDataFactory.defaultEntity(
         id = operatingPeriodId,
@@ -22,16 +22,16 @@ class ToDateRefHandlerTest {
     )
 
     @Test
-    fun handlerCollectsToDateRefForOperatingPeriod() {
+    fun handlerCollectsFromOperatingDayRefForOperatingPeriod() {
         handler.startElement(
             context, mapOf(
-                "ref" to toDateId
+                "ref" to fromOperatingDayId
             ).toAttributes(), entity
         )
 
         assertEquals(
-            toDateId,
-            repo.getOperatingPeriodData(operatingPeriodId).toDateId,
+            fromOperatingDayId,
+            repo.getOperatingPeriodData(operatingPeriodId).fromOperatingDayId,
         )
     }
 }

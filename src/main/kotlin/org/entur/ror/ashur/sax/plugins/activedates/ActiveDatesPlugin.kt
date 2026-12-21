@@ -13,14 +13,14 @@ import org.entur.ror.ashur.sax.plugins.activedates.handlers.DayTypeRefHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.DaysOfWeekHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.DeadRunHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.FromDateHandler
-import org.entur.ror.ashur.sax.plugins.activedates.handlers.FromDateRefHandler
+import org.entur.ror.ashur.sax.plugins.activedates.handlers.FromOperatingDayRefHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.IsAvailableHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.OperatingDayRefHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.OperatingPeriodRefHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.ServiceJourneyHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.ServiceJourneyRefHandler
 import org.entur.ror.ashur.sax.plugins.activedates.handlers.ToDateHandler
-import org.entur.ror.ashur.sax.plugins.activedates.handlers.ToDateRefHandler
+import org.entur.ror.ashur.sax.plugins.activedates.handlers.ToOperatingDayRefHandler
 import org.xml.sax.Attributes
 
 /**
@@ -44,8 +44,9 @@ class ActiveDatesPlugin (
             NetexTypes.DAY_TYPE_REF to DayTypeRefHandler(activeDatesRepository),
             NetexTypes.FROM_DATE to FromDateHandler(activeDatesRepository),
             NetexTypes.TO_DATE to ToDateHandler(activeDatesRepository),
-            NetexTypes.FROM_DATE_REF to FromDateRefHandler(activeDatesRepository),
-            NetexTypes.TO_DATE_REF to ToDateRefHandler(activeDatesRepository),
+            // Literals: NetexTypes.FROM_DATE_REF / TO_DATE_REF hold names that do not exist in NeTEx
+            "FromOperatingDayRef" to FromOperatingDayRefHandler(activeDatesRepository),
+            "ToOperatingDayRef" to ToOperatingDayRefHandler(activeDatesRepository),
             NetexTypes.DATE to DateHandler(activeDatesRepository),
             "isAvailable" to IsAvailableHandler(activeDatesRepository),
             NetexTypes.DAYS_OF_WEEK to DaysOfWeekHandler(activeDatesRepository),
