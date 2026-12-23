@@ -11,6 +11,21 @@ common:
     externalPort: 80
     internalPort: 8080
   container:
+    env:
+      # JVM flags. The java launcher reads JDK_JAVA_OPTIONS and logs it once at start ("Picked up ...").
+      # The value is in the pod spec, so a change rolls the pods and needs no new image.
+      - name: JDK_JAVA_OPTIONS
+        value: >-
+          -server
+          -Xmx9000m
+          -Xss512k
+          -XX:MaxGCPauseMillis=1000
+          -XX:+ExitOnOutOfMemoryError
+          -XX:+IgnoreUnrecognizedVMOptions
+          --enable-native-access=ALL-UNNAMED
+          --sun-misc-unsafe-memory-access=allow
+          -Dspring.config.location=/etc/application-config/application.properties
+          -Dfile.encoding=UTF-8
     # Replaced at deploy time by gha-helm (--set common.container.image).
     image: ashur
     cpu: 5
@@ -48,8 +63,4 @@ common:
     # toEnv is gone in common v2; the chart mounts this ConfigMap (named ashur) with envFrom automatically.
     enabled: true
     data:
-      JDK_JAVA_OPTIONS: -server -Xmx9000m -Xss512k -XX:MaxGCPauseMillis=1000
-        -XX:+ExitOnOutOfMemoryError
-        -XX:+IgnoreUnrecognizedVMOptions --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -Dspring.config.location=/etc/application-config/application.properties
-        -Dfile.encoding=UTF-8
       TZ: Europe/Oslo
