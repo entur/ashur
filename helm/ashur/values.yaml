@@ -21,9 +21,6 @@ common:
           -Xss512k
           -XX:MaxGCPauseMillis=1000
           -XX:+ExitOnOutOfMemoryError
-          -XX:+IgnoreUnrecognizedVMOptions
-          --enable-native-access=ALL-UNNAMED
-          --sun-misc-unsafe-memory-access=allow
           -Dspring.config.location=/etc/application-config/application.properties
           -Dfile.encoding=UTF-8
     # Replaced at deploy time by gha-helm (--set common.container.image).
